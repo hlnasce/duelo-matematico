@@ -6,12 +6,13 @@
 
 /* =====================================================
    1. CONFIGURAÇÕES DO JOGO
-   Você pode mudar estes valores. Para um duelo equilibrado
-   (cada jogador responde o mesmo número de vezes), use
-   TOTAL_PERGUNTAS = 6.
+   Cada jogador responde TOTAL_PERGUNTAS / 2 perguntas
+   (com 6 perguntas, cada um responde 3). Vence quem
+   acertar mais; se empatar, vence quem somar mais pontos.
+   Use sempre um número PAR em TOTAL_PERGUNTAS.
    ===================================================== */
-const TOTAL_PERGUNTAS = 5;        // perguntas por partida
-const META_ACERTOS = 3;           // acertos para vencer
+const TOTAL_PERGUNTAS = 6;        // perguntas por partida (número par)
+const META_ACERTOS = 3;           // máximo de acertos por jogador (mostrado no placar)
 const PERGUNTAS_ESPERADAS = 100;  // tamanho esperado do banco
 const CHAVE_HISTORICO = "duelo-matematico-historico";
 const CHAVE_RANKING = "duelo-matematico-ranking";
@@ -626,7 +627,7 @@ function marcarOpcoes(pergunta, escolhida) {
   });
 }
 
-function mostrarFeedback(acertou, pergunta, jogador, bateuMeta) {
+function mostrarFeedback(acertou, pergunta, jogador) {
   const caixa = $("feedbackMensagem");
   caixa.className = "feedback " + (acertou ? "feedback-certo" : "feedback-errado");
   $("feedbackIcone").textContent = acertou ? "🎉" : "💡";
@@ -639,9 +640,6 @@ function mostrarFeedback(acertou, pergunta, jogador, bateuMeta) {
   } else {
     texto = "Tudo bem, " + jogador.nome + ": errar faz parte de aprender. A resposta correta é " +
       pergunta.resposta + ".";
-  }
-  if (bateuMeta) {
-    texto += " " + jogador.nome + " chegou a " + META_ACERTOS + " acertos!";
   }
   $("feedbackTexto").textContent = texto;
 }
@@ -677,11 +675,12 @@ function responder(entrada) {
     jogador.pontos += pergunta.pontos; // erros não tiram pontos
   }
 
-  const bateuMeta = acertou && jogador.acertos >= META_ACERTOS;
+  // A partida só termina depois da última pergunta,
+  // para que os dois jogadores respondam o mesmo número de vezes.
   const ultimaPergunta = estado.indice + 1 >= estado.perguntas.length;
-  estado.partidaEncerrada = bateuMeta || ultimaPergunta;
+  estado.partidaEncerrada = ultimaPergunta;
 
-  mostrarFeedback(acertou, pergunta, jogador, bateuMeta);
+  mostrarFeedback(acertou, pergunta, jogador);
   atualizarPlacar();
 
   const botaoProxima = $("btnProxima");
@@ -715,16 +714,15 @@ function finalizarPartida() {
   const j1 = estado.jogadores[0];
   const j2 = estado.jogadores[1];
 
-  let indiceVencedor = estado.jogadores.findIndex((j) => j.acertos >= META_ACERTOS);
-  let motivo = "Chegou primeiro a " + META_ACERTOS + " acertos!";
+  // Vence quem acertou mais. Se empatar nos acertos, vence quem somou mais pontos.
+  let indiceVencedor = -1;
+  let motivo = "Fez mais acertos nas " + estado.perguntas.length + " perguntas!";
 
-  if (indiceVencedor === -1) {
-    motivo = "Fez mais acertos nas " + estado.perguntas.length + " perguntas!";
-    if (j1.acertos > j2.acertos) {
-      indiceVencedor = 0;
-    } else if (j2.acertos > j1.acertos) {
-      indiceVencedor = 1;
-    }
+  if (j1.acertos !== j2.acertos) {
+    indiceVencedor = j1.acertos > j2.acertos ? 0 : 1;
+  } else if (j1.pontos !== j2.pontos) {
+    indiceVencedor = j1.pontos > j2.pontos ? 0 : 1;
+    motivo = "Empatou nos acertos e venceu no desempate por pontos!";
   }
 
   // Soma ao ranking (uma única vez por partida)
@@ -734,7 +732,7 @@ function finalizarPartida() {
   if (indiceVencedor === -1) {
     $("emojiFinal").textContent = "🤝";
     $("tituloFinal").textContent = "Empate!";
-    $("subtituloFinal").textContent = "Os dois acertaram o mesmo número de perguntas. Que tal uma revanche?";
+    $("subtituloFinal").textContent = "Os dois acertaram o mesmo número de perguntas e somaram os mesmos pontos. Que tal uma revanche?";
   } else {
     $("emojiFinal").textContent = "🏆";
     $("tituloFinal").textContent = estado.jogadores[indiceVencedor].nome + " venceu!";
